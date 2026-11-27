@@ -55,3 +55,9 @@ details { margin-top: 14px; } summary { cursor: pointer; color: var(--accent); }
 footer { margin-top: 30px; color: var(--muted); font-size: 12px; }
 .confirm { display: flex; gap: 8px; align-items: center; width: 100%; font-weight: 400; font-size: 14px; margin: 0; }
 .confirm input { width: auto; }
+.suspects { border: 1px solid var(--warn); border-radius: 12px; padding: 12px; margin-bottom: 14px; background: var(--contact); }
+.suspects p { margin: 0 0 8px; font-size: 14px; }
+.suspects ul { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.suspects li { display: flex; gap: 6px; align-items: center; }
+.suspects .orig { flex: 1; font-weight: 600; }
+.suspects li button { padding: 3px 8px; font-size: 13px; }

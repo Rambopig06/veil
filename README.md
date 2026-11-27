@@ -27,6 +27,7 @@ and the researcher still gets a report with real names in it.
 - **Safety net:** before anything is sent, Veil checks the outgoing text for every known original and
   blocks the request if one is still there. Regex catches emails, phone numbers and long IDs even if
   the model misses them. First or last names used alone ("Gary said…") get the same placeholder as the full name.
+  A second on-device safety net flags capitalised names still visible after veiling (e.g. a name the model missed) and blocks sending until each is veiled or dismissed.
 - **Transparency:** the results page shows *exactly* what was sent to the cloud.
 
 ## Run it

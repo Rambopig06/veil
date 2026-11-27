@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { extendMap, mask, unmask, leaks, type Entity } from '../pseudonymize';
 import { chunkTranscript } from '../chunk';
-import { patternEntities } from '../patterns';
+import { patternEntities, suspectNames } from '../patterns';
 
 // Names made of letters (Latin + Hangul) so they never look like tokens.
 const nameArb = fc
@@ -86,5 +86,18 @@ describe('pattern safety net', () => {
     expect(texts).toContain('jane.doe@uni.edu');
     expect(texts).toContain('010-1234-5678');
     expect(texts).toContain('20231234');
+  });
+});
+
+describe('missed-name safety net', () => {
+  it('flags capitalised names the model missed, ignoring sentence starters', () => {
+    const veiled = 'Participant: My friend Tom Reyes from the [ORG_3] set up a group. The [PERSON_1] said Riverside General does it better.';
+    expect(suspectNames(veiled)).toEqual([
+      { text: 'Tom Reyes', type: 'PERSON' },
+      { text: 'Riverside General', type: 'ORG' },
+    ]);
+  });
+  it('stays quiet when everything is veiled', () => {
+    expect(suspectNames('Interviewer: How did that feel? Participant: Sure. I\'m [PERSON_1]. Honestly, terrifying. [PERSON_2] said no.')).toEqual([]);
   });
 });
