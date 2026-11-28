@@ -155,8 +155,14 @@ function SharedView({ id }: { id: string }) {
 }
 
 export default function App() {
-  const sharedId = reportIdFromHash(location.hash);
-  if (sharedId) return <SharedView id={sharedId} />;
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const on = () => setHash(location.hash);
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  const sharedId = reportIdFromHash(hash);
+  if (sharedId) return <SharedView key={sharedId} id={sharedId} />;
   return <Workspace />;
 }
 
