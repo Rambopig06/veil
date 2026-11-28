@@ -29,3 +29,9 @@ dist-ssr
 
 # Firebase
 .firebase/
+
+# contest docs & media kept local (not part of the app)
+*.mp4
+*.srt
+Devpost_소개글.md
+데모영상_대본.md
