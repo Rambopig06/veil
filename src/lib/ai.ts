@@ -16,6 +16,11 @@ import type { Entity } from './pseudonymize';
 let app: FirebaseApp | null = null;
 let detector: GenerativeModel | null = null;
 let analyst: GenerativeModel | null = null;
+let projectAnalyst: GenerativeModel | null = null;
+
+export function firebaseApp(): FirebaseApp | null {
+  return app;
+}
 
 const ENTITY_TYPES = ['PERSON', 'ORG', 'PLACE', 'CONTACT', 'ID', 'OTHER'];
 
@@ -52,6 +57,38 @@ export const analysisSchema = Schema.object({
     followUpQuestions: Schema.array({ items: Schema.string() }),
   },
 });
+
+
+export const projectSchema = Schema.object({
+  properties: {
+    summary: Schema.string(),
+    themes: Schema.array({
+      items: Schema.object({
+        properties: {
+          name: Schema.string(),
+          description: Schema.string(),
+          interviews: Schema.array({ items: Schema.string() }),
+          quotes: Schema.array({
+            items: Schema.object({ properties: { interview: Schema.string(), quote: Schema.string() } }),
+          }),
+        },
+      }),
+    }),
+    perInterview: Schema.array({
+      items: Schema.object({ properties: { interview: Schema.string(), oneLine: Schema.string() } }),
+    }),
+    tensions: Schema.array({ items: Schema.string() }),
+    followUpQuestions: Schema.array({ items: Schema.string() }),
+  },
+});
+
+export interface ProjectAnalysis {
+  summary: string;
+  themes: { name: string; description: string; interviews: string[]; quotes: { interview: string; quote: string }[] }[];
+  perInterview: { interview: string; oneLine: string }[];
+  tensions: string[];
+  followUpQuestions: string[];
+}
 
 export interface Analysis {
   summary: string;
@@ -91,6 +128,13 @@ export function initFirebase(): void {
     inCloudParams: {
       model: 'gemini-3.5-flash-lite',
       generationConfig: { responseMimeType: 'application/json', responseSchema: analysisSchema },
+    },
+  });
+  projectAnalyst = getGenerativeModel(ai, {
+    mode: InferenceMode.ONLY_IN_CLOUD,
+    inCloudParams: {
+      model: 'gemini-3.5-flash-lite',
+      generationConfig: { responseMimeType: 'application/json', responseSchema: projectSchema },
     },
   });
 }
@@ -157,4 +201,41 @@ export async function analyseInCloud(masked: string): Promise<{ analysis: Analys
   if (!analyst) throw new Error('Firebase not configured');
   const res = await analyst.generateContent(ANALYSE_PROMPT + masked + '\n"""');
   return { analysis: JSON.parse(res.response.text()) as Analysis, source: String(res.response.inferenceSource ?? 'in_cloud') };
+}
+
+const PROJECT_PROMPT = `You are helping a qualitative researcher analyse several de-identified interviews from one study.
+Each interview is labelled with a participant code (P1, P2, ...). Placeholders like [PERSON_1] or [ORG_2] stand for
+real names that were removed on the researcher's device; the SAME placeholder means the SAME person or organisation
+in every interview. Keep every placeholder exactly as written and never guess who they are.
+Return JSON with:
+- summary: 3-4 sentences about the whole study
+- themes: 3-6 cross-interview themes; for each give name, description, interviews (the participant codes where it appears)
+  and 2-4 verbatim quotes, each with its participant code
+- perInterview: one line per participant code
+- tensions: 1-3 places where participants disagree or describe different experiences
+- followUpQuestions: 3 questions for the next round of interviews`;
+
+/** Cross-interview analysis. Only veiled text with participant codes is sent. */
+export async function analyseProjectInCloud(items: { label: string; text: string }[]): Promise<{ analysis: ProjectAnalysis; source: string }> {
+  if (!projectAnalyst) throw new Error('Firebase not configured');
+  const body = items.map((it) => `=== ${it.label} ===\n${it.text}`).join('\n\n');
+  const res = await projectAnalyst.generateContent(PROJECT_PROMPT + '\n\n"""\n' + body + '\n"""');
+  const analysis = normaliseLabels(JSON.parse(res.response.text()) as ProjectAnalysis, items.map((i) => i.label));
+  return { analysis, source: String(res.response.inferenceSource ?? 'in_cloud') };
+}
+
+/** Keep participant codes honest: drop unknown codes, and fix per-interview lines by position. */
+export function normaliseLabels(a: ProjectAnalysis, labels: string[]): ProjectAnalysis {
+  const ok = (l: string) => labels.includes(l.trim());
+  return {
+    ...a,
+    themes: (a.themes ?? []).map((t) => ({
+      ...t,
+      interviews: Array.from(new Set((t.interviews ?? []).map((l) => l.trim()).filter(ok))).sort(),
+      quotes: (t.quotes ?? []).filter((q) => ok(q.interview)),
+    })),
+    perInterview: (a.perInterview ?? []).slice(0, labels.length).map((p, i) => ({ ...p, interview: ok(p.interview) ? p.interview.trim() : labels[i] })),
+    tensions: a.tensions ?? [],
+    followUpQuestions: a.followUpQuestions ?? [],
+  };
 }

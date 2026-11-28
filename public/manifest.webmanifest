@@ -1,0 +1,13 @@
+{
+  "name": "Veil — private interview analysis",
+  "short_name": "Veil",
+  "description": "Analyse interview studies with AI. Names are veiled on your device with Gemini Nano; only placeholders reach the cloud.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f2ec",
+  "theme_color": "#3b4a8c",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
